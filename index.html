@@ -52,7 +52,7 @@ nav a.mid.on{color:var(--ink)}
 .back{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);font-weight:600;text-decoration:none;margin-top:4px}
 .ags{display:grid;gap:8px;margin-top:12px}
 .ag{display:grid;grid-template-columns:54px minmax(0,1fr) 40px;gap:12px;align-items:center;text-align:left;padding:10px 12px;min-height:68px;border-radius:14px;background:var(--card);border:2px solid transparent;width:100%}
-.ag.today{border-color:var(--ink)}
+.ag.today{border-color:var(--ink)}.ag.past{opacity:.55}
 .ag .dd{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:15px;line-height:1.1;color:var(--mute)}.ag .dd b{display:block;font-size:26px;color:var(--ink)}
 .ag h3{font-size:20px}.ag.rest h3{color:var(--mute);font-weight:600}
 .ag .dot{width:36px;height:36px}.ag .dot.rest{width:14px;height:14px}
@@ -433,8 +433,8 @@ function rAgenda(){
   const m=parse(curWk),p=plan(curWk),t=today();
   $("wTitle").textContent=(curWk===ymd(monday(new Date()))?"This week":"Week of "+m.toLocaleDateString(undefined,{day:"numeric",month:"short"}));
   $("agenda").innerHTML=DAYN.map((n,i)=>{const dt=addD(m,i),d=ymd(dt),x=p[i];
-    return`<button class="ag ${x?"":"rest"} ${d===t?"today":""}" data-day="${d}"><span class="dd">${d===t?"Today":n}<b>${dt.getDate()}</b></span>
-    <span><h3>${x?TYPES[x].n:"Free"}</h3>${S.done[d]?`<span class="ck">Done ✓</span>`:x?"":`<span class="small mute">Tap to plan</span>`}</span>
+    return`<button class="ag ${x?"":"rest"} ${d===t?"today":""} ${d<t?"past":""}" data-day="${d}"><span class="dd">${d===t?"Today":n}<b>${dt.getDate()}</b></span>
+    <span><h3>${x?TYPES[x].n:"Free"}</h3>${S.done[d]?`<span class="ck">Done ✓</span>`:x||d<t?"":`<span class="small mute">Tap to plan</span>`}</span>
     <span class="dot ${x?"t-"+x:"rest"}"></span></button>`}).join("");
 }
 const setDay=(d,t)=>{const dt=parse(d),wk=ymd(monday(dt)),i=(dt.getDay()+6)%7;plan(wk);const w=S.weeks[wk]||(S.weeks[wk]={plan:{}});w.plan=w.plan||{};
@@ -455,7 +455,7 @@ function removeSheet(d){
   const dt=parse(d),wk=ymd(monday(dt)),i=(dt.getDay()+6)%7,x=plan(wk)[i];
   $("sheet").innerHTML=`<div class="row" style="flex-wrap:nowrap;gap:12px"><span class="dot t-${x}" style="flex:none"></span><div><h2>${TYPES[x].n}</h2><div class="small mute">${dt.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"short"})}</div></div></div>
   <button class="full go" data-view="${d}" style="margin-top:14px">View workout</button>
-  ${i===6?`<p class="small mute">Sunday is always upper body with your girlfriend.</p>`:`<button class="full" data-chday="${d}">Change workout</button>
+  ${d<today()?`<p class="small mute">This day has passed, so it can't be changed.</p>`:i===6?`<p class="small mute">Sunday is always upper body with your girlfriend.</p>`:`<button class="full" data-chday="${d}">Change workout</button>
   <button class="full red" data-rmday="${d}">Remove workout</button>`}
   <button class="full" data-close="1">Cancel</button>`;
   $("sheetbg").hidden=false;$("sheet").querySelector("button").focus()}
@@ -468,7 +468,7 @@ function rWorkout(){
   let type=p[idx],dr=S.drafts[wDate];
   if(dr&&(dr.v!==2||(type&&dr.type!==type&&!dr.touched)))dr=null;
   const when=dt.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});
-  if(!type&&!dr){labFor(wDate,null);$("wo").innerHTML=`<div class="empty"><h2>${wDate===today()?"No workout today :)":"Rest day"}</h2><p>${when}. Recovery is part of training. Want to train anyway?</p><select id="chg" style="width:100%"><option value="">Pick a session…</option>${optList("")}</select></div>`;return}
+  if(!type&&!dr){labFor(wDate,null);$("wo").innerHTML=`<div class="empty"><h2>${wDate===today()?"No workout today :)":"Rest day"}</h2><p>${when}. ${wDate<today()?"Nothing was planned this day.</p></div>":`Recovery is part of training. Want to train anyway?</p><select id="chg" style="width:100%"><option value="">Pick a session…</option>${optList("")}</select></div>`}`;return}
   if(!dr){dr=S.drafts[wDate]=gen(type,wk);save()}
   type=dr.type;const T=TYPES[type];labFor(wDate,type);
   let h=`<div class="row sp" style="margin-top:16px;flex-wrap:nowrap"><div><div class="small mute">${when}</div><h1 style="font-size:clamp(30px,8vw,42px)">${T.n}</h1><div class="mute small">${T.s}${S.done[wDate]?" · logged ✓":""}</div></div>
@@ -482,8 +482,8 @@ function rWorkout(){
       ${x.kind==="w"?`<div class="sug">${esc(lastInfo(x.name))}</div>
       <div class="wt"><button data-st="${i}" data-by="-2.5" aria-label="Less weight">−</button><input type="number" inputmode="decimal" step="0.5" id="w${i}" data-wi="${i}" value="${esc(x.w)}" placeholder="kg" aria-label="${esc(x.name)} weight in kg"><button data-st="${i}" data-by="2.5" aria-label="More weight">+</button></div>`:""}
       <button class="done tick ${x.done?"on":""}" data-tk="${i}">${x.done?"Done ✓":"Mark done"}</button></div>`});
-  h+=`<div class="row" style="margin-top:18px"><button class="red" id="fin" style="flex:1">${S.done[wDate]?"Save again":"Finish and log workout"}</button><button id="regen">Rebuild</button></div>
-  <div class="row" style="margin-top:8px"><label for="chg" class="small mute">Change this day's session</label><select id="chg">${optList(type)}</select></div>`;
+  h+=`<div class="row" style="margin-top:18px"><button class="red" id="fin" style="flex:1">${S.done[wDate]?"Save again":"Finish and log workout"}</button>${wDate<today()?"":`<button id="regen">Rebuild</button>`}</div>
+  ${wDate<today()?`<p class="small mute">This day has passed: you can still log it, but not change it.</p>`:`<div class="row" style="margin-top:8px"><label for="chg" class="small mute">Change this day's session</label><select id="chg">${optList(type)}</select></div>`}`;
   $("wo").innerHTML=h;
 }
 
@@ -539,7 +539,7 @@ function setOver(type){const dt=parse(wDate),i=(dt.getDay()+6)%7,wk=ymd(monday(d
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;const D=b.dataset;
   if(b.id==="wPrev"||b.id==="wNext"){curWk=ymd(addD(parse(curWk),b.id==="wPrev"?-7:7));rAgenda();return}
-  if(D.day){const dt=parse(D.day);plan(ymd(monday(dt)))[(dt.getDay()+6)%7]?removeSheet(D.day):pickSheet(D.day);return}
+  if(D.day){const dt=parse(D.day);if(D.day<today()&&!plan(ymd(monday(dt)))[(dt.getDay()+6)%7])return toast("This day has passed");plan(ymd(monday(dt)))[(dt.getDay()+6)%7]?removeSheet(D.day):pickSheet(D.day);return}
   if(D.pick){setDay(D.for,D.pick);closeSheet();rAgenda();todayLab();toast(TYPES[D.pick].n+" planned");return}
   if(D.rmday){setDay(D.rmday,null);closeSheet();rAgenda();todayLab();toast("Removed");return}
   if(D.view){closeSheet();wDate=D.view;location.hash==="#workout"?rWorkout():location.hash="workout";return}
